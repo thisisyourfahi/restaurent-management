@@ -1,0 +1,180 @@
+# Restaurant Management System — Cursor Rules
+
+## Project Overview
+
+Full-stack restaurant management app with a minimal Express API and a Next.js client.
+Keep the backend deliberately simple; invest polish in the frontend UX.
+
+---
+
+## Tech Stack (strict)
+
+### Server (`server/`)
+- **Runtime**: Node.js
+- **Framework**: Express
+- **Database**: MongoDB via the **native `mongodb` driver only**
+- **Language**: JavaScript only — **no TypeScript, no Mongoose**
+
+### Client (`client/`)
+- **Framework**: Next.js (App Router), JavaScript only — **no TypeScript**
+- **Auth**: better-auth
+- **Styling**: Tailwind CSS + DaisyUI
+- **Language**: JavaScript only — use `.js` / `.jsx`, never `.ts` / `.tsx`
+
+---
+
+## Architecture
+
+### Backend — single-file API
+
+All server logic lives in **one file**: `server/index.js`.
+
+- Do **not** split into MVC folders (`routes/`, `controllers/`, `models/`, `services/`)
+- Do **not** add Mongoose schemas or models
+- Inline route handlers, DB queries, and middleware in `index.js`
+- Use `mongodb` driver directly: `MongoClient`, `db.collection(...)`
+
+```js
+// ✅ Correct pattern
+const { MongoClient, ObjectId } = require('mongodb');
+
+app.get('/api/menu', async (req, res) => {
+  const items = await db.collection('menu').find().toArray();
+  res.json(items);
+});
+```
+
+Keep the backend small: CRUD for menu items, orders, tables/reservations, and auth-related endpoints as needed.
+
+### Frontend — organized Next.js app
+
+The client may use normal Next.js structure:
+
+```
+client/
+  app/           # routes & layouts
+  components/    # reusable UI
+  lib/           # helpers, API client, auth config
+  public/
+```
+
+Build a **clean, usable UI** with DaisyUI components (cards, modals, tables, badges, buttons, navbar, drawer/sidebar for dashboard).
+
+---
+
+## MongoDB Conventions
+
+- Connect once at startup; reuse `db` reference
+- Collection names: lowercase plural (`menu`, `orders`, `users`, `reservations`)
+- Use `ObjectId` from `mongodb` for IDs
+- Validate required fields in route handlers before insert/update
+- Return consistent JSON: `{ data }` on success, `{ error: 'message' }` with proper HTTP status on failure
+
+---
+
+## API Conventions
+
+- Base path: `/api`
+- Use standard REST verbs: GET, POST, PUT/PATCH, DELETE
+- Enable CORS for the Next.js origin
+- Parse JSON with `express.json()`
+- Use async/await; wrap handlers in try/catch and send 500 on unexpected errors
+
+Example endpoints (adapt as needed):
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| GET | `/api/menu` | List menu items |
+| POST | `/api/menu` | Add menu item (admin) |
+| GET | `/api/orders` | List orders |
+| POST | `/api/orders` | Create order |
+| PATCH | `/api/orders/:id` | Update order status |
+
+---
+
+## Frontend Conventions
+
+### Next.js
+- App Router with `app/` directory
+- Server Components by default; add `'use client'` only when needed (forms, hooks, interactivity)
+- Fetch API data from Express backend via env var `NEXT_PUBLIC_API_URL`
+
+### better-auth
+- Configure auth in `client/lib/auth.js` (or `auth-client.js`)
+- Protect dashboard/admin routes; show login/register for guests
+- Store session client-side per better-auth docs; send credentials/cookies as required
+
+### Tailwind + DaisyUI
+- Use DaisyUI semantic classes: `btn`, `card`, `table`, `badge`, `navbar`, `modal`, `alert`
+- Responsive layout: mobile-friendly nav, readable tables on desktop
+- Consistent theme: pick one DaisyUI theme (e.g. `corporate` or `cupcake`) in `tailwind.config.js`
+- Avoid inline styles; use Tailwind utilities
+
+### UI expectations
+- **Public**: menu browse, place order, reservation booking
+- **Dashboard (authenticated)**: order queue, menu management, basic stats
+- Loading states, empty states, and error toasts/alerts on every async action
+- Accessible forms with labels and clear validation messages
+
+---
+
+## Environment Variables
+
+### Server (`server/.env`)
+```
+PORT=5000
+MONGODB_URI=mongodb://localhost:27017/restaurant
+CLIENT_URL=http://localhost:3000
+```
+
+### Client (`client/.env.local`)
+```
+NEXT_PUBLIC_API_URL=http://localhost:5000
+```
+
+Never commit `.env` files. Provide `.env.example` when adding new vars.
+
+---
+
+## Code Style
+
+- **JavaScript only** everywhere — no TypeScript, no JSDoc type-heavy annotations
+- Use `const` / `let`; avoid `var`
+- Prefer named exports for utilities; default export for page components
+- Use `async/await` over raw `.then()` chains
+- Minimal dependencies — do not add libraries the stack already covers
+- Match existing formatting; keep functions short and readable
+
+---
+
+## What NOT to Do
+
+- ❌ TypeScript (`.ts`, `.tsx`, `tsconfig.json`)
+- ❌ Mongoose or any ODM
+- ❌ Splitting backend into MVC / layered folders
+- ❌ Multiple backend entry files (`app.js`, `server.js`, etc.) — use `index.js` only
+- ❌ Over-engineering: no Redis, GraphQL, microservices, or heavy abstractions unless explicitly requested
+- ❌ Raw CSS files when Tailwind/DaisyUI can handle it
+
+---
+
+## File Naming
+
+| Area | Convention |
+|------|------------|
+| Server | `server/index.js` |
+| Next.js pages | `app/**/page.js` |
+| Components | `components/PascalCase.js` |
+| Utilities | `lib/camelCase.js` |
+| Config | `tailwind.config.js`, `next.config.js`, `postcss.config.js` |
+
+---
+
+## When Adding Features
+
+1. Add the API route inline in `server/index.js`
+2. Add or update the Next.js page/component that consumes it
+3. Use DaisyUI for UI; keep layouts consistent with existing pages
+4. Test the full flow: form → API → DB → UI feedback
+
+Keep diffs focused. Do not refactor unrelated code.
